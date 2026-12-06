@@ -1,5 +1,12 @@
 
 plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
+plugins {
     id("com.android.application") version "8.13.2" apply false
 
     id("org.jetbrains.kotlin.android") version "2.2.21" apply false
