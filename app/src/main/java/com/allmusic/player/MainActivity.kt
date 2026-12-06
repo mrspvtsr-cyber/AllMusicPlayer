@@ -37,7 +37,6 @@ data class MusicTrack(
 )
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -107,7 +106,12 @@ fun AllMusicApp() {
         mutableStateOf("")
     }
 
-    // Release player when screen is destroyed.
+    var isSeeking by remember {
+        mutableStateOf(false)
+    }
+
+    // PLAYER LISTENER
+
     DisposableEffect(player) {
 
         val listener = object : Player.Listener {
@@ -124,6 +128,8 @@ fun AllMusicApp() {
             ) {
                 currentIndex =
                     player.currentMediaItemIndex
+
+                positionMs = 0L
             }
 
             override fun onPlaybackStateChanged(
@@ -131,6 +137,16 @@ fun AllMusicApp() {
             ) {
                 durationMs =
                     player.duration.coerceAtLeast(0L)
+            }
+
+            override fun onPlayerError(
+                error: androidx.media3.common.PlaybackException
+            ) {
+                Toast.makeText(
+                    context,
+                    "Gagal memutar audio: ${error.errorCodeName}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
 
@@ -142,13 +158,16 @@ fun AllMusicApp() {
         }
     }
 
-    // Update playback progress.
+    // PLAYBACK PROGRESS
+
     LaunchedEffect(player) {
 
         while (true) {
 
-            positionMs =
-                player.currentPosition.coerceAtLeast(0L)
+            if (!isSeeking) {
+                positionMs =
+                    player.currentPosition.coerceAtLeast(0L)
+            }
 
             durationMs =
                 player.duration.coerceAtLeast(0L)
@@ -164,7 +183,8 @@ fun AllMusicApp() {
         }
     }
 
-    // Local audio file picker.
+    // AUDIO PICKER
+
     val musicPicker =
         rememberLauncherForActivityResult(
             ActivityResultContracts.OpenMultipleDocuments()
@@ -185,7 +205,7 @@ fun AllMusicApp() {
                                 Intent.FLAG_GRANT_READ_URI_PERMISSION
                             )
                     } catch (_: Exception) {
-                        // Temporary permission remains available.
+                        // URI permission may already be available.
                     }
 
                     MusicTrack(
@@ -201,9 +221,10 @@ fun AllMusicApp() {
 
                 tracks.addAll(newTracks)
 
-                val mediaItems = newTracks.map {
-                    createMediaItem(it)
-                }
+                val mediaItems =
+                    newTracks.map {
+                        createMediaItem(it)
+                    }
 
                 if (wasEmpty) {
                     player.setMediaItems(mediaItems)
@@ -220,23 +241,29 @@ fun AllMusicApp() {
             }
         }
 
+    // PLAY TRACK
+
     fun playTrack(index: Int) {
 
-        if (index in tracks.indices) {
+        if (index in 0 until player.mediaItemCount) {
+
             player.seekTo(index, 0L)
             player.play()
         }
     }
 
+    // ONLINE STREAM
+
     fun addOnlineStream() {
 
         val url = streamUrl.trim()
 
-        if (!url.startsWith("https://")) {
-
+        if (
+            !url.startsWith("https://", ignoreCase = true)
+        ) {
             Toast.makeText(
                 context,
-                "Gunakan URL HTTPS audio langsung",
+                "Masukkan URL HTTPS audio langsung",
                 Toast.LENGTH_LONG
             ).show()
 
@@ -249,21 +276,26 @@ fun AllMusicApp() {
             online = true
         )
 
-        val wasEmpty = player.mediaItemCount == 0
+        val wasEmpty =
+            player.mediaItemCount == 0
 
         tracks.add(track)
 
-        player.addMediaItem(createMediaItem(track))
+        player.addMediaItem(
+            createMediaItem(track)
+        )
 
         if (wasEmpty) {
             player.prepare()
         }
 
-        playTrack(tracks.lastIndex)
+        playTrack(player.mediaItemCount - 1)
 
         streamUrl = ""
         selectedTab = 1
     }
+
+    // USER INTERFACE
 
     MaterialTheme {
 
@@ -289,24 +321,22 @@ fun AllMusicApp() {
                     )
 
                     val icons = listOf(
-                        "⌂", "♫", "▶", "⚙"
+                        "⌂",
+                        "♫",
+                        "▶",
+                        "⚙"
                     )
 
                     tabs.forEachIndexed { index, title ->
 
                         NavigationBarItem(
-
-                            selected =
-                                selectedTab == index,
-
+                            selected = selectedTab == index,
                             onClick = {
                                 selectedTab = index
                             },
-
                             icon = {
                                 Text(icons[index])
                             },
-
                             label = {
                                 Text(title)
                             }
@@ -324,7 +354,6 @@ fun AllMusicApp() {
                     .padding(16.dp)
             ) {
 
-                // Main screen.
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -334,10 +363,12 @@ fun AllMusicApp() {
                     when (selectedTab) {
 
                         // HOME
+
                         0 -> {
 
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier =
+                                    Modifier.fillMaxWidth(),
                                 horizontalAlignment =
                                     Alignment.CenterHorizontally
                             ) {
@@ -366,8 +397,7 @@ fun AllMusicApp() {
                                 ) {
 
                                     Column(
-                                        modifier =
-                                            Modifier.padding(20.dp)
+                                        Modifier.padding(20.dp)
                                     ) {
 
                                         Text("LOCAL MUSIC")
@@ -402,14 +432,13 @@ fun AllMusicApp() {
                                 ) {
 
                                     Column(
-                                        modifier =
-                                            Modifier.padding(20.dp)
+                                        Modifier.padding(20.dp)
                                     ) {
 
                                         Text("ONLINE MUSIC")
 
                                         Text(
-                                            "Stream audio from the internet"
+                                            "Stream audio from internet"
                                         )
 
                                         Spacer(
@@ -429,6 +458,7 @@ fun AllMusicApp() {
                         }
 
                         // LIBRARY
+
                         1 -> {
 
                             Column {
@@ -467,8 +497,12 @@ fun AllMusicApp() {
 
                                 LazyColumn {
 
-                                    itemsIndexed(tracks) {
-                                            index, track ->
+                                    itemsIndexed(
+                                        tracks,
+                                        key = { index, track ->
+                                            "${track.uri}_$index"
+                                        }
+                                    ) { index, track ->
 
                                         Card(
                                             modifier =
@@ -490,10 +524,11 @@ fun AllMusicApp() {
                                             ) {
 
                                                 Text(
-                                                    if (track.online)
+                                                    if (track.online) {
                                                         "🌐"
-                                                    else
+                                                    } else {
                                                         "♫"
+                                                    }
                                                 )
 
                                                 Spacer(
@@ -508,32 +543,35 @@ fun AllMusicApp() {
                                                     Text(track.title)
 
                                                     Text(
-                                                        if (index ==
-                                                            currentIndex
+                                                        if (
+                                                            index == currentIndex
                                                         ) {
-                                                            if (isPlaying)
+                                                            if (isPlaying) {
                                                                 "Now Playing"
-                                                            else
+                                                            } else {
                                                                 "Paused"
+                                                            }
                                                         } else {
-                                                            if (track.online)
+                                                            if (track.online) {
                                                                 "Online"
-                                                            else
+                                                            } else {
                                                                 "Local Music"
+                                                            }
                                                         },
-                                                        style =
-                                                            MaterialTheme
-                                                                .typography
-                                                                .bodySmall
+                                                        style = MaterialTheme
+                                                            .typography.bodySmall
                                                     )
                                                 }
 
                                                 Text(
-                                                    if (index ==
-                                                        currentIndex &&
+                                                    if (
+                                                        index == currentIndex &&
                                                         isPlaying
-                                                    ) "▶"
-                                                    else "▷"
+                                                    ) {
+                                                        "▶"
+                                                    } else {
+                                                        "▷"
+                                                    }
                                                 )
                                             }
                                         }
@@ -543,6 +581,7 @@ fun AllMusicApp() {
                         }
 
                         // ONLINE
+
                         2 -> {
 
                             Column {
@@ -576,7 +615,9 @@ fun AllMusicApp() {
                                         Text("Audio stream URL")
                                     },
                                     placeholder = {
-                                        Text("https://example.com/audio.mp3")
+                                        Text(
+                                            "https://example.com/audio.mp3"
+                                        )
                                     },
                                     singleLine = true
                                 )
@@ -602,8 +643,7 @@ fun AllMusicApp() {
                                 )
 
                                 Text(
-                                    "Supported sources depend on the stream format and server. " +
-                                        "Direct MP3, AAC and compatible HLS streams are supported."
+                                    "Supported sources depend on stream format and server. Direct MP3, AAC and compatible HLS streams are supported."
                                 )
 
                                 Spacer(
@@ -617,6 +657,7 @@ fun AllMusicApp() {
                         }
 
                         // SETTINGS
+
                         3 -> {
 
                             Column {
@@ -670,10 +711,11 @@ fun AllMusicApp() {
                                             repeat = it
 
                                             player.repeatMode =
-                                                if (it)
+                                                if (it) {
                                                     Player.REPEAT_MODE_ONE
-                                                else
+                                                } else {
                                                     Player.REPEAT_MODE_OFF
+                                                }
                                         }
                                     )
                                 }
@@ -684,7 +726,7 @@ fun AllMusicApp() {
                                     Modifier.height(12.dp)
                                 )
 
-                                Text("ALL MUSIC PLAYER V2.0")
+                                Text("ALL MUSIC PLAYER V2.1")
 
                                 Text("Engine: Media3 ExoPlayer")
 
@@ -695,6 +737,7 @@ fun AllMusicApp() {
                 }
 
                 // PLAYER PANEL
+
                 HorizontalDivider()
 
                 Spacer(
@@ -707,32 +750,27 @@ fun AllMusicApp() {
 
                 Text(
                     currentTitle,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme
+                        .typography.titleMedium,
                     maxLines = 1
                 )
 
                 Slider(
-
-                    value = positionMs
-                        .toFloat()
-                        .coerceIn(
-                            0f,
-                            durationMs.coerceAtLeast(1L).toFloat()
-                        ),
-
+                    value = positionMs.toFloat().coerceIn(
+                        0f,
+                        durationMs.coerceAtLeast(1L).toFloat()
+                    ),
                     onValueChange = {
+                        isSeeking = true
                         positionMs = it.toLong()
                     },
-
                     onValueChangeFinished = {
                         player.seekTo(positionMs)
+                        isSeeking = false
                     },
-
-                    valueRange =
-                        0f..durationMs
-                            .coerceAtLeast(1L)
-                            .toFloat(),
-
+                    valueRange = 0f..durationMs
+                        .coerceAtLeast(1L)
+                        .toFloat(),
                     enabled = durationMs > 0L
                 )
 
@@ -757,8 +795,11 @@ fun AllMusicApp() {
 
                     TextButton(
                         onClick = {
-                            player.shuffleModeEnabled = !player.shuffleModeEnabled
-                            shuffle = player.shuffleModeEnabled
+                            player.shuffleModeEnabled =
+                                !player.shuffleModeEnabled
+
+                            shuffle =
+                                player.shuffleModeEnabled
                         }
                     ) {
                         Text("🔀")
@@ -779,10 +820,12 @@ fun AllMusicApp() {
 
                             if (player.isPlaying) {
                                 player.pause()
+
                             } else if (
                                 player.mediaItemCount > 0
                             ) {
                                 player.play()
+
                             } else {
                                 Toast.makeText(
                                     context,
@@ -793,9 +836,9 @@ fun AllMusicApp() {
                         },
                         shape = RoundedCornerShape(50)
                     ) {
+
                         Text(
-                            if (isPlaying) "Ⅱ"
-                            else "▶"
+                            if (isPlaying) "Ⅱ" else "▶"
                         )
                     }
 
@@ -814,10 +857,11 @@ fun AllMusicApp() {
                             repeat = !repeat
 
                             player.repeatMode =
-                                if (repeat)
+                                if (repeat) {
                                     Player.REPEAT_MODE_ONE
-                                else
+                                } else {
                                     Player.REPEAT_MODE_OFF
+                                }
                         }
                     ) {
                         Text("🔁")
@@ -827,6 +871,8 @@ fun AllMusicApp() {
         }
     }
 }
+
+// MEDIA ITEM
 
 private fun createMediaItem(
     track: MusicTrack
@@ -841,6 +887,8 @@ private fun createMediaItem(
         )
         .build()
 }
+
+// AUDIO FILE NAME
 
 private fun getAudioName(
     context: Context,
@@ -865,6 +913,8 @@ private fun getAudioName(
     return name
 }
 
+// TIME FORMAT
+
 private fun formatTime(
     milliseconds: Long
 ): String {
@@ -875,5 +925,8 @@ private fun formatTime(
 
     val seconds = totalSeconds % 60
 
-    return "%d:%02d".format(minutes, seconds)
+    return "%d:%02d".format(
+        minutes,
+        seconds
+    )
 }
