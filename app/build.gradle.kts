@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.allmusic.player"
 
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.allmusic.player"
