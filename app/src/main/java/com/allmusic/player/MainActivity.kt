@@ -105,6 +105,17 @@ fun AllMusicApp() {
     val tracks = remember {
         mutableStateListOf<MusicTrack>()
     }
+    var selectedTab by remember {
+    mutableIntStateOf(0)
+}
+
+var currentIndex by remember {
+    mutableIntStateOf(-1)
+}
+
+var isPlaying by remember {
+    mutableStateOf(false)
+}
     
 fun syncTracks(player: MediaController) {
     val restoredTracks = mutableListOf<MusicTrack>()
