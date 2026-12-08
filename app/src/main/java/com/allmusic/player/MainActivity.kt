@@ -29,6 +29,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
 
 data class MusicTrack(
     val uri: String,
@@ -47,7 +49,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    UnstableApi::class
+)
 @Composable
 fun AllMusicApp() {
 
@@ -100,6 +105,37 @@ fun AllMusicApp() {
     val tracks = remember {
         mutableStateListOf<MusicTrack>()
     }
+    
+fun syncTracks(player: MediaController) {
+    val restoredTracks = mutableListOf<MusicTrack>()
+
+    for (i in 0 until player.mediaItemCount) {
+        val item = player.getMediaItemAt(i)
+
+        val uri = item.localConfiguration
+            ?.uri
+            ?.toString() ?: continue
+
+        val title = item.mediaMetadata.title
+            ?.toString()
+            ?: "Audio file"
+
+        restoredTracks.add(
+            MusicTrack(
+                uri = uri,
+                title = title,
+                online = uri.startsWith("https://") ||
+                         uri.startsWith("http://")
+            )
+        )
+    }
+
+    tracks.clear()
+    tracks.addAll(restoredTracks)
+
+    currentIndex = player.currentMediaItemIndex
+}
+
 
     var selectedTab by remember {
         mutableIntStateOf(0)
@@ -148,6 +184,12 @@ fun AllMusicApp() {
 
             val playerListener = object : Player.Listener {
 
+                override fun onTimelineChanged(
+    timeline: Timeline,
+    reason: Int
+) {
+    syncTracks(player)
+                }
                 override fun onIsPlayingChanged(
                     playing: Boolean
                 ) {
@@ -187,6 +229,7 @@ fun AllMusicApp() {
             }
 
             player.addListener(playerListener)
+            syncTracks(player)
 
             currentIndex = player.currentMediaItemIndex
             isPlaying = player.isPlaying
