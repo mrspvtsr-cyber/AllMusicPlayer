@@ -5,7 +5,36 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+
 android {
+
+    namespace = "com.allmusic.player"
+
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.allmusic.player"
+        minSdk = 23
+        targetSdk = 35
+
+        versionCode = 3
+        versionName = "2.1"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
     namespace = "com.allmusic.player"
 
     compileSdk = 36
