@@ -148,18 +148,6 @@ fun syncTracks(player: MediaController) {
 }
 
 
-    var selectedTab by remember {
-        mutableIntStateOf(0)
-    }
-
-    var currentIndex by remember {
-        mutableIntStateOf(-1)
-    }
-
-    var isPlaying by remember {
-        mutableStateOf(false)
-    }
-
     var positionMs by remember {
         mutableLongStateOf(0L)
     }
