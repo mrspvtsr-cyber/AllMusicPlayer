@@ -7,17 +7,15 @@ plugins {
 
 android {
     namespace = "com.allmusic.player"
-
     compileSdk = 36
 
     defaultConfig {
         applicationId = "com.allmusic.player"
-
         minSdk = 23
         targetSdk = 35
 
-        versionCode = 3
-        versionName = "2.1"
+        versionCode = 4
+        versionName = "3.2"
     }
 
     compileOptions {
@@ -35,23 +33,20 @@ android {
 }
 
 dependencies {
-
     // Compose
     implementation(
         platform("androidx.compose:compose-bom:2024.09.03")
     )
-    implementation("androidx.media3:media3-session:1.4.1")
 
     implementation("androidx.activity:activity-compose:1.9.2")
-
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
-
     implementation("androidx.compose.material3:material3")
 
-    // Media3 Audio Engine
+    // Media3 - same version
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
 
     // Android Core
