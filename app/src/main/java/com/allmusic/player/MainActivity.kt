@@ -195,6 +195,23 @@ fun syncTracks(player: MediaController) {
     var isSeeking by remember {
         mutableStateOf(false)
     }
+    
+fun recordRecent(uri: String) {
+    if (uri.isBlank()) return
+
+    recentTracks.remove(uri)
+    recentTracks.add(0, uri)
+
+    // Simpan maksimal 50 lagu
+    while (recentTracks.size > 50) {
+        recentTracks.removeAt(recentTracks.lastIndex)
+    }
+
+    MusicLibraryStore.saveRecent(
+        context,
+        recentTracks
+    )
+}
 
     // Observe MediaController
     DisposableEffect(controller) {
@@ -222,6 +239,9 @@ fun syncTracks(player: MediaController) {
                 override fun onMediaItemTransition(
                     mediaItem: MediaItem?,
                     reason: Int
+                    mediaItem?.localConfiguration?.uri
+    ?.toString()
+    ?.let { recordRecent(it) }
                 ) {
                     currentIndex =
                         player.currentMediaItemIndex
@@ -265,6 +285,21 @@ fun syncTracks(player: MediaController) {
             }
         }
     }
+
+LaunchedEffect(controller) {
+    val player = controller ?: return@LaunchedEffect
+
+    if (
+        player.mediaItemCount == 0 &&
+        tracks.isNotEmpty()
+    ) {
+        player.setMediaItems(
+            tracks.map { createMediaItem(it) }
+        )
+
+        player.prepare()
+    }
+}
 
     // Playback progress
     LaunchedEffect(controller) {
@@ -320,7 +355,7 @@ fun syncTracks(player: MediaController) {
                         uri = uri.toString(),
                         title = getAudioName(context, uri)
                     )
-                }
+                }tracks.addAll(newTracks)
 
             if (newTracks.isNotEmpty()) {
 
@@ -338,6 +373,11 @@ fun syncTracks(player: MediaController) {
                 val wasEmpty = player.mediaItemCount == 0
 
                 tracks.addAll(newTracks)
+
+MusicLibraryStore.saveTracks(
+    context,
+    tracks
+)
 
                 val mediaItems = newTracks.map {
                     createMediaItem(it)
@@ -396,6 +436,10 @@ fun syncTracks(player: MediaController) {
         val wasEmpty = player.mediaItemCount == 0
 
         tracks.add(track)
+        MusicLibraryStore.saveTracks(
+    context,
+    tracks
+)
 
         if (wasEmpty) {
             player.setMediaItem(createMediaItem(track))
@@ -571,109 +615,199 @@ fun syncTracks(player: MediaController) {
                         }
 
                         // LIBRARY
-                        1 -> {
+                        
+1 -> {
 
-                            Column {
+    val baseTracks = when (libraryFilter) {
 
-                                Text(
-                                    "Music Library",
-                                    style = MaterialTheme
-                                        .typography.headlineMedium
-                                )
+        "Favorites" -> {
+            tracks.filter {
+                it.uri in favorites
+            }
+        }
 
-                                Spacer(
-                                    Modifier.height(12.dp)
-                                )
+        "Recent" -> {
+            recentTracks.mapNotNull { uri ->
+                tracks.find {
+                    it.uri == uri
+                }
+            }
+        }
 
-                                Button(
-                                    onClick = {
-                                        musicPicker.launch(
-                                            arrayOf("audio/*")
-                                        )
-                                    }
-                                ) {
-                                    Text("Add Music")
-                                }
+        else -> tracks.toList()
+    }
 
-                                Spacer(
-                                    Modifier.height(12.dp)
-                                )
+    val visibleTracks = baseTracks.filter {
+        it.title.contains(
+            searchQuery,
+            ignoreCase = true
+        )
+    }
 
-                                Text("Songs: ${tracks.size}")
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
 
-                                Spacer(
-                                    Modifier.height(8.dp)
-                                )
+        Text(
+            "Music Library",
+            style = MaterialTheme.typography.headlineMedium
+        )
 
-                                LazyColumn {
+        Spacer(Modifier.height(12.dp))
 
-                                    itemsIndexed(tracks) {
-                                        index, track ->
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = {
+                searchQuery = it
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = {
+                Text("Search music")
+            },
+            singleLine = true
+        )
 
-                                        Card(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 4.dp)
-                                                .clickable {
-                                                    playTrack(index)
-                                                }
-                                        ) {
+        Spacer(Modifier.height(12.dp))
 
-                                            Row(
-                                                modifier =
-                                                    Modifier.padding(16.dp),
-                                                verticalAlignment =
-                                                    Alignment.CenterVertically
-                                            ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
 
-                                                Text(
-                                                    if (track.online) "🌐"
-                                                    else "♫"
-                                                )
+            listOf(
+                "All",
+                "Favorites",
+                "Recent"
+            ).forEach { filter ->
 
-                                                Spacer(
-                                                    Modifier.width(12.dp)
-                                                )
+                FilterChip(
+                    selected = libraryFilter == filter,
+                    onClick = {
+                        libraryFilter = filter
+                    },
+                    label = {
+                        Text(filter)
+                    }
+                )
+            }
+        }
 
-                                                Column(
-                                                    modifier =
-                                                        Modifier.weight(1f)
-                                                ) {
+        Spacer(Modifier.height(12.dp))
 
-                                                    Text(track.title)
+        Text(
+            "Songs: ${visibleTracks.size}"
+        )
 
-                                                    Text(
-                                                        if (
-                                                            index == currentIndex
-                                                        ) {
-                                                            if (isPlaying)
-                                                                "Now Playing"
-                                                            else
-                                                                "Paused"
-                                                        } else {
-                                                            if (track.online)
-                                                                "Online"
-                                                            else
-                                                                "Local Music"
-                                                        },
-                                                        style = MaterialTheme
-                                                            .typography.bodySmall
-                                                    )
-                                                }
+        Spacer(Modifier.height(8.dp))
 
-                                                Text(
-                                                    if (
-                                                        index == currentIndex &&
-                                                        isPlaying
-                                                    ) "▶"
-                                                    else "▷"
-                                                )
-                                            }
-                                        }
-                                    }
+        if (visibleTracks.isEmpty()) {
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    when (libraryFilter) {
+                        "Favorites" -> "No favorite songs yet"
+                        "Recent" -> "No recently played songs"
+                        else -> "No music found"
+                    }
+                )
+            }
+
+        } else {
+
+            LazyColumn(
+                modifier = Modifier.weight(1f)
+            ) {
+
+                itemsIndexed(visibleTracks) {
+                    _, track ->
+
+                    val originalIndex =
+                        tracks.indexOfFirst {
+                            it.uri == track.uri
+                        }
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clickable {
+                                if (originalIndex >= 0) {
+                                    playTrack(originalIndex)
                                 }
                             }
+                    ) {
+
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment =
+                                Alignment.CenterVertically
+                        ) {
+
+                            Text(
+                                if (track.online) "🌐" else "♫"
+                            )
+
+                            Spacer(
+                                Modifier.width(12.dp)
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+
+                                Text(
+                                    track.title,
+                                    maxLines = 2
+                                )
+
+                                Text(
+                                    if (originalIndex == currentIndex) {
+                                        if (isPlaying) "Now Playing"
+                                        else "Paused"
+                                    } else {
+                                        if (track.online) "Online"
+                                        else "Local Music"
+                                    },
+                                    style = MaterialTheme
+                                        .typography.bodySmall
+                                )
+                            }
+
+                            TextButton(
+                                onClick = {
+
+                                    if (
+                                        track.uri in favorites
+                                    ) {
+                                        favorites.remove(track.uri)
+                                    } else {
+                                        favorites.add(track.uri)
+                                    }
+
+                                    MusicLibraryStore.saveFavorites(
+                                        context,
+                                        favorites
+                                    )
+                                }
+                            ) {
+                                Text(
+                                    if (
+                                        track.uri in favorites
+                                    ) "♥" else "♡"
+                                )
+                            }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
 
                         // ONLINE
                         2 -> {
