@@ -1052,12 +1052,11 @@ val icons = listOf(
                 }
 
                 OutlinedButton(
-                    onClick = {
-                        selectedSongUris.clear()
-                        showAddSongs = true
-                    }
-                ) {
-                    Text("+ Add Songs")
+    onClick = {
+        musicPicker.launch(arrayOf("audio/*"))
+    }
+) {
+    Text("+ Add Songs")
                 }
             }
 
