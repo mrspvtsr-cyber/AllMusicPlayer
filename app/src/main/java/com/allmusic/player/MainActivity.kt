@@ -213,93 +213,78 @@ fun recordRecent(uri: String) {
     )
 }
 
-    // Observe MediaController
-    DisposableEffect(controller) {
 
-        val player = controller
+// Observe MediaController
+DisposableEffect(controller) {
 
-        if (player == null) {
-            onDispose { }
-        } else {
+    val player = controller
 
-            val playerListener = object : Player.Listener {
+    if (player == null) {
+        onDispose { }
+    } else {
 
-                override fun onTimelineChanged(
-    timeline: Timeline,
-    reason: Int
-) {
-    syncTracks(player)
-                }
-                override fun onIsPlayingChanged(
-                    playing: Boolean
-                ) {
-                    isPlaying = playing
-                }
+        val playerListener = object : Player.Listener {
 
-                override fun onMediaItemTransition(
-                    mediaItem: MediaItem?,
-                    reason: Int
-                    mediaItem?.localConfiguration?.uri
-    ?.toString()
-    ?.let { recordRecent(it) }
-                ) {
-                    currentIndex =
-                        player.currentMediaItemIndex
-
-                    durationMs =
-                        player.duration.coerceAtLeast(0L)
-                }
-
-                override fun onPlaybackStateChanged(
-                    playbackState: Int
-                ) {
-                    durationMs =
-                        player.duration.coerceAtLeast(0L)
-                }
-
-                override fun onShuffleModeEnabledChanged(
-                    shuffleModeEnabled: Boolean
-                ) {
-                    shuffle = shuffleModeEnabled
-                }
-
-                override fun onRepeatModeChanged(
-                    repeatMode: Int
-                ) {
-                    repeat =
-                        repeatMode == Player.REPEAT_MODE_ONE
-                }
+            override fun onTimelineChanged(
+                timeline: Timeline,
+                reason: Int
+            ) {
+                syncTracks(player)
             }
 
-            player.addListener(playerListener)
-            syncTracks(player)
+            override fun onIsPlayingChanged(
+                playing: Boolean
+            ) {
+                isPlaying = playing
+            }
 
-            currentIndex = player.currentMediaItemIndex
-            isPlaying = player.isPlaying
-            shuffle = player.shuffleModeEnabled
-            repeat =
-                player.repeatMode == Player.REPEAT_MODE_ONE
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                currentIndex = player.currentMediaItemIndex
 
-            onDispose {
-                player.removeListener(playerListener)
+                durationMs = player.duration.coerceAtLeast(0L)
+
+                mediaItem?.localConfiguration?.uri
+                    ?.toString()
+                    ?.let { recordRecent(it) }
+            }
+
+            override fun onPlaybackStateChanged(
+                playbackState: Int
+            ) {
+                durationMs = player.duration.coerceAtLeast(0L)
+            }
+
+            override fun onShuffleModeEnabledChanged(
+                shuffleModeEnabled: Boolean
+            ) {
+                shuffle = shuffleModeEnabled
+            }
+
+            override fun onRepeatModeChanged(
+                repeatMode: Int
+            ) {
+                repeat = repeatMode == Player.REPEAT_MODE_ONE
             }
         }
-    }
 
-LaunchedEffect(controller) {
-    val player = controller ?: return@LaunchedEffect
+        player.addListener(playerListener)
 
-    if (
-        player.mediaItemCount == 0 &&
-        tracks.isNotEmpty()
-    ) {
-        player.setMediaItems(
-            tracks.map { createMediaItem(it) }
-        )
+        syncTracks(player)
 
-        player.prepare()
+        currentIndex = player.currentMediaItemIndex
+        isPlaying = player.isPlaying
+        shuffle = player.shuffleModeEnabled
+        repeat = player.repeatMode == Player.REPEAT_MODE_ONE
+
+        onDispose {
+            player.removeListener(playerListener)
+        }
     }
 }
+
 
     // Playback progress
     LaunchedEffect(controller) {
@@ -329,74 +314,79 @@ LaunchedEffect(controller) {
     }
 
     // Select local music
-    val musicPicker =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenMultipleDocuments()
-        ) { uris ->
+    
+val musicPicker =
+    rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
 
-            val newTracks = uris
-                .filter { uri ->
-                    tracks.none {
-                        it.uri == uri.toString()
-                    }
+        val newTracks = uris
+            .filter { uri ->
+                tracks.none {
+                    it.uri == uri.toString()
                 }
-                .map { uri ->
+            }
+            .map { uri ->
 
-                    try {
-                        context.contentResolver
-                            .takePersistableUriPermission(
-                                uri,
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            )
-                    } catch (_: Exception) {
-                    }
-
-                    MusicTrack(
-                        uri = uri.toString(),
-                        title = getAudioName(context, uri)
-                    )
-                }tracks.addAll(newTracks)
-
-            if (newTracks.isNotEmpty()) {
-
-                val player = controller
-
-                if (player == null) {
-                    Toast.makeText(
-                        context,
-                        "Audio service belum terhubung",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    return@rememberLauncherForActivityResult
+                try {
+                    context.contentResolver
+                        .takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                } catch (_: Exception) {
                 }
 
-                val wasEmpty = player.mediaItemCount == 0
+                MusicTrack(
+                    uri = uri.toString(),
+                    title = getAudioName(context, uri)
+                )
+            }
 
-                tracks.addAll(newTracks)
+        if (newTracks.isNotEmpty()) {
 
-MusicLibraryStore.saveTracks(
-    context,
-    tracks
-)
+            val player = controller
 
-                val mediaItems = newTracks.map {
-                    createMediaItem(it)
-                }
-
-                if (wasEmpty) {
-                    player.setMediaItems(mediaItems)
-                    player.prepare()
-                } else {
-                    player.addMediaItems(mediaItems)
-                }
-
+            if (player == null) {
                 Toast.makeText(
                     context,
-                    "${newTracks.size} lagu ditambahkan",
+                    "Audio service belum terhubung",
                     Toast.LENGTH_SHORT
                 ).show()
+
+                return@rememberLauncherForActivityResult
             }
+
+            val wasEmpty = player.mediaItemCount == 0
+
+            // Tambahkan lagu satu kali
+            tracks.addAll(newTracks)
+
+            // Simpan library
+            MusicLibraryStore.saveTracks(
+                context,
+                tracks
+            )
+
+            val mediaItems = newTracks.map {
+                createMediaItem(it)
+            }
+
+            if (wasEmpty) {
+                player.setMediaItems(mediaItems)
+                player.prepare()
+            } else {
+                player.addMediaItems(mediaItems)
+            }
+
+            Toast.makeText(
+                context,
+                "${newTracks.size} lagu ditambahkan",
+                Toast.LENGTH_SHORT
+            ).show()
         }
+    }
+
 
     fun playTrack(index: Int) {
 
