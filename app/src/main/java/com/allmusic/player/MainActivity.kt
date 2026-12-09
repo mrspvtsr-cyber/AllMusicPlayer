@@ -1440,7 +1440,59 @@ val icons = listOf(
                 }
             }
         }
-    }
+// CREATE PLAYLIST DIALOG
+if (showCreatePlaylist) {
+
+    AlertDialog(
+        onDismissRequest = {
+            showCreatePlaylist = false
+        },
+
+        title = {
+            Text("Create Playlist")
+        },
+
+        text = {
+            OutlinedTextField(
+                value = playlistName,
+                onValueChange = {
+                    playlistName = it
+                },
+                label = {
+                    Text("Playlist Name")
+                },
+                placeholder = {
+                    Text("Enter playlist name")
+                },
+                singleLine = true
+            )
+        },
+
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (playlistName.isNotBlank()) {
+                        createNewPlaylist(playlistName)
+                        showCreatePlaylist = false
+                        playlistName = ""
+                    }
+                }
+            ) {
+                Text("Create")
+            }
+        },
+
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    showCreatePlaylist = false
+                }
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
+}    }
 }
 
 private fun createMediaItem(
