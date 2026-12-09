@@ -102,9 +102,33 @@ fun AllMusicApp() {
         }
     }
 
-    val tracks = remember {
-        mutableStateListOf<MusicTrack>()
+    
+val tracks = remember {
+    mutableStateListOf<MusicTrack>().apply {
+        addAll(MusicLibraryStore.loadTracks(context))
     }
+}
+
+val favorites = remember {
+    mutableStateListOf<String>().apply {
+        addAll(MusicLibraryStore.loadFavorites(context))
+    }
+}
+
+val recentTracks = remember {
+    mutableStateListOf<String>().apply {
+        addAll(MusicLibraryStore.loadRecent(context))
+    }
+}
+
+var searchQuery by remember {
+    mutableStateOf("")
+}
+
+var libraryFilter by remember {
+    mutableStateOf("All")
+}
+
     var selectedTab by remember {
     mutableIntStateOf(0)
 }
