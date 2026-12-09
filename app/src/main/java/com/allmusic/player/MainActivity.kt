@@ -121,6 +121,36 @@ val recentTracks = remember {
     }
 }
 
+val playlists = remember {
+    mutableStateListOf<MusicPlaylist>().apply {
+        addAll(PlaylistStore.load(context))
+    }
+}
+
+var selectedPlaylistId by remember {
+    mutableStateOf<String?>(null)
+}
+
+var showCreatePlaylist by remember {
+    mutableStateOf(false)
+}
+
+var showRenamePlaylist by remember {
+    mutableStateOf(false)
+}
+
+var showAddSongs by remember {
+    mutableStateOf(false)
+}
+
+var playlistName by remember {
+    mutableStateOf("")
+}
+
+var selectedSongUris = remember {
+    mutableStateListOf<String>()
+}
+
 var searchQuery by remember {
     mutableStateOf("")
 }
@@ -443,6 +473,82 @@ val musicPicker =
         streamUrl = ""
         selectedTab = 1
     }
+    
+fun savePlaylists() {
+    PlaylistStore.save(context, playlists)
+}
+
+fun createNewPlaylist(name: String) {
+    val cleanName = name.trim()
+
+    if (cleanName.isBlank()) return
+
+    if (playlists.any {
+        it.name.equals(cleanName, ignoreCase = true)
+    }) {
+        Toast.makeText(
+            context,
+            "Nama playlist sudah digunakan",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    val playlist = PlaylistStore.create(cleanName)
+
+    playlists.add(playlist)
+    savePlaylists()
+}
+
+fun updatePlaylist(
+    updated: MusicPlaylist
+) {
+    val index = playlists.indexOfFirst {
+        it.id == updated.id
+    }
+
+    if (index >= 0) {
+        playlists[index] = updated
+        savePlaylists()
+    }
+}
+
+fun deletePlaylist(id: String) {
+    playlists.removeAll {
+        it.id == id
+    }
+
+    if (selectedPlaylistId == id) {
+        selectedPlaylistId = null
+    }
+
+    savePlaylists()
+}
+
+fun playPlaylist(playlist: MusicPlaylist) {
+
+    val player = controller ?: return
+
+    val items = playlist.trackUris.mapNotNull { uri ->
+        tracks.find { it.uri == uri }
+    }.map { track ->
+        createMediaItem(track)
+    }
+
+    if (items.isEmpty()) {
+        Toast.makeText(
+            context,
+            "Playlist belum memiliki lagu",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    player.setMediaItems(items)
+    player.prepare()
+    player.play()
+}
+
 
     MaterialTheme {
 
@@ -460,19 +566,23 @@ val musicPicker =
 
                 NavigationBar {
 
-                    val tabs = listOf(
-                        "Home",
-                        "Library",
-                        "Online",
-                        "Settings"
-                    )
+                    
+val tabs = listOf(
+    "Home",
+    "Library",
+    "Playlist",
+    "Online",
+    "Settings"
+)
 
-                    val icons = listOf(
-                        "⌂",
-                        "♫",
-                        "▶",
-                        "⚙"
-                    )
+val icons = listOf(
+    "⌂",
+    "♫",
+    "☷",
+    "▶",
+    "⚙"
+)
+
 
                     tabs.forEachIndexed { index, title ->
 
@@ -799,8 +909,230 @@ val musicPicker =
 }
 
 
+2 -> {
+
+    val selectedPlaylist = playlists.find {
+        it.id == selectedPlaylistId
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+
+        if (selectedPlaylist == null) {
+
+            Text(
+                "My Playlists",
+                style = MaterialTheme.typography.headlineMedium
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = {
+                    playlistName = ""
+                    showCreatePlaylist = true
+                }
+            ) {
+                Text("+ Create Playlist")
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (playlists.isEmpty()) {
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No playlists yet")
+                }
+
+            } else {
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f)
+                ) {
+
+                    itemsIndexed(playlists) { _, playlist ->
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp)
+                                .clickable {
+                                    selectedPlaylistId = playlist.id
+                                }
+                        ) {
+
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+
+                                Text("♫")
+
+                                Spacer(Modifier.width(12.dp))
+
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        playlist.name,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+
+                                    Text(
+                                        "${playlist.trackUris.size} songs"
+                                    )
+                                }
+
+                                Text("›")
+                            }
+                        }
+                    }
+                }
+            }
+
+        } else {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                TextButton(
+                    onClick = {
+                        selectedPlaylistId = null
+                    }
+                ) {
+                    Text("← Back")
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                TextButton(
+                    onClick = {
+                        playlistName = selectedPlaylist.name
+                        showRenamePlaylist = true
+                    }
+                ) {
+                    Text("Rename")
+                }
+
+                TextButton(
+                    onClick = {
+                        deletePlaylist(selectedPlaylist.id)
+                    }
+                ) {
+                    Text("Delete")
+                }
+            }
+
+            Text(
+                selectedPlaylist.name,
+                style = MaterialTheme.typography.headlineMedium
+            )
+
+            Text("${selectedPlaylist.trackUris.size} songs")
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+
+                Button(
+                    onClick = {
+                        playPlaylist(selectedPlaylist)
+                    }
+                ) {
+                    Text("▶ Play All")
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        selectedSongUris.clear()
+                        showAddSongs = true
+                    }
+                ) {
+                    Text("+ Add Songs")
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            val playlistTracks =
+                selectedPlaylist.trackUris.mapNotNull { uri ->
+                    tracks.find { it.uri == uri }
+                }
+
+            LazyColumn {
+
+                itemsIndexed(playlistTracks) { _, track ->
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        val items = playlistTracks.map {
+                                            createMediaItem(it)
+                                        }
+
+                                        val index =
+                                            playlistTracks.indexOf(track)
+
+                                        controller?.setMediaItems(items)
+                                        controller?.prepare()
+                                        controller?.seekTo(index, 0L)
+                                        controller?.play()
+                                    }
+                            ) {
+                                Text(track.title)
+                                Text(
+                                    if (track.online) "Online"
+                                    else "Local Music",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+
+                            TextButton(
+                                onClick = {
+                                    updatePlaylist(
+                                        selectedPlaylist.copy(
+                                            trackUris =
+                                                selectedPlaylist.trackUris.filterNot {
+                                                    it == track.uri
+                                                }
+                                        )
+                                    )
+                                }
+p                            ) {
+                                Text("Remove")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
                         // ONLINE
-                        2 -> {
+                        3 -> {
 
                             Column {
 
@@ -874,7 +1206,7 @@ val musicPicker =
                         }
 
                         // SETTINGS
-                        3 -> {
+                        4 -> {
 
                             Column {
 
