@@ -1119,7 +1119,7 @@ val icons = listOf(
                                         )
                                     )
                                 }
-p                            ) {
+                           ) {
                                 Text("Remove")
                             }
                         }
